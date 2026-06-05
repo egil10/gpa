@@ -19,6 +19,52 @@ import styles from '@/styles/Home.module.css';
 type SortOption = 'most-a' | 'least-a' | 'highest-avg' | 'lowest-avg' | 'most-students' | 'least-students' | 'alphabetical-az' | 'alphabetical-za';
 
 const COURSES_PER_PAGE = 9;
+const DEFAULT_SORT: SortOption = 'most-students';
+
+// UNIVERSITIES is a static map, so sort the institution dropdown order once at
+// module load instead of on every render.
+const SORTED_INSTITUTIONS = Object.entries(UNIVERSITIES).sort(
+  ([, a], [, b]) => a.name.localeCompare(b.name, 'no')
+);
+
+// Shape every sortable course satisfies (course distribution cards / top-courses data).
+type SortableCourse = {
+  distributions: { grade: string; percentage: number }[];
+  averageGrade?: number | null;
+  totalStudents: number;
+  courseCode: string;
+};
+
+// Single source of truth for course ordering. Previously this switch was
+// duplicated in four places inside the homepage component.
+function compareCourses(a: SortableCourse, b: SortableCourse, sortBy: SortOption): number {
+  switch (sortBy) {
+    case 'most-a': {
+      const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
+      const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
+      return bPercent - aPercent;
+    }
+    case 'least-a': {
+      const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
+      const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
+      return aPercent - bPercent;
+    }
+    case 'highest-avg':
+      return (b.averageGrade || 0) - (a.averageGrade || 0);
+    case 'lowest-avg':
+      return (a.averageGrade || 0) - (b.averageGrade || 0);
+    case 'most-students':
+      return b.totalStudents - a.totalStudents;
+    case 'least-students':
+      return a.totalStudents - b.totalStudents;
+    case 'alphabetical-az':
+      return a.courseCode.localeCompare(b.courseCode, 'no', { sensitivity: 'base' });
+    case 'alphabetical-za':
+      return b.courseCode.localeCompare(a.courseCode, 'no', { sensitivity: 'base' });
+    default:
+      return 0;
+  }
+}
 
 // BasePath helper - get basePath from router or detect at runtime
 // IMPORTANT: On Vercel, basePath should ALWAYS be empty
@@ -572,34 +618,7 @@ export default function Home() {
           });
 
         // Sort by selected sort option
-        coursesWithData.sort((a, b) => {
-          switch (sortBy) {
-            case 'most-a': {
-              const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              return bPercent - aPercent;
-            }
-            case 'least-a': {
-              const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              return aPercent - bPercent;
-            }
-            case 'highest-avg':
-              return (b.averageGrade || 0) - (a.averageGrade || 0);
-            case 'lowest-avg':
-              return (a.averageGrade || 0) - (b.averageGrade || 0);
-            case 'most-students':
-              return b.totalStudents - a.totalStudents;
-            case 'least-students':
-              return a.totalStudents - b.totalStudents;
-            case 'alphabetical-az':
-              return a.courseCode.localeCompare(b.courseCode, 'no', { sensitivity: 'base' });
-            case 'alphabetical-za':
-              return b.courseCode.localeCompare(a.courseCode, 'no', { sensitivity: 'base' });
-            default:
-              return 0;
-          }
-        });
+        coursesWithData.sort((a, b) => compareCourses(a, b, sortBy));
 
         return coursesWithData;
       }
@@ -618,34 +637,7 @@ export default function Home() {
           .filter((item): item is CourseStats & { institution: string; courseName: string } => item !== null);
 
         // Sort by selected sort option
-        coursesWithData.sort((a, b) => {
-          switch (sortBy) {
-            case 'most-a': {
-              const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              return bPercent - aPercent;
-            }
-            case 'least-a': {
-              const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-              return aPercent - bPercent;
-            }
-            case 'highest-avg':
-              return (b.averageGrade || 0) - (a.averageGrade || 0);
-            case 'lowest-avg':
-              return (a.averageGrade || 0) - (b.averageGrade || 0);
-            case 'most-students':
-              return b.totalStudents - a.totalStudents;
-            case 'least-students':
-              return a.totalStudents - b.totalStudents;
-            case 'alphabetical-az':
-              return a.courseCode.localeCompare(b.courseCode, 'no', { sensitivity: 'base' });
-            case 'alphabetical-za':
-              return b.courseCode.localeCompare(a.courseCode, 'no', { sensitivity: 'base' });
-            default:
-              return 0;
-          }
-        });
+        coursesWithData.sort((a, b) => compareCourses(a, b, sortBy));
 
         return coursesWithData;
       }
@@ -782,34 +774,7 @@ export default function Home() {
       });
 
       // Sort new courses and append
-      unorderedCourses.sort((a, b) => {
-        switch (sortBy) {
-          case 'most-a': {
-            const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-            const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-            return bPercent - aPercent;
-          }
-          case 'least-a': {
-            const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-            const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-            return aPercent - bPercent;
-          }
-          case 'highest-avg':
-            return (b.averageGrade || 0) - (a.averageGrade || 0);
-          case 'lowest-avg':
-            return (a.averageGrade || 0) - (b.averageGrade || 0);
-          case 'most-students':
-            return b.totalStudents - a.totalStudents;
-          case 'least-students':
-            return a.totalStudents - b.totalStudents;
-          case 'alphabetical-az':
-            return a.courseCode.localeCompare(b.courseCode, 'no', { sensitivity: 'base' });
-          case 'alphabetical-za':
-            return b.courseCode.localeCompare(a.courseCode, 'no', { sensitivity: 'base' });
-          default:
-            return 0;
-        }
-      });
+      unorderedCourses.sort((a, b) => compareCourses(a, b, sortBy));
 
       return [...orderedCourses, ...unorderedCourses];
     }
@@ -822,34 +787,7 @@ export default function Home() {
     });
 
     // Sort using loaded data only (when order should be reset)
-    finalCourses.sort((a, b) => {
-      switch (sortBy) {
-        case 'most-a': {
-          const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-          const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-          return bPercent - aPercent;
-        }
-        case 'least-a': {
-          const aPercent = a.distributions.find(d => d.grade === 'A')?.percentage || 0;
-          const bPercent = b.distributions.find(d => d.grade === 'A')?.percentage || 0;
-          return aPercent - bPercent;
-        }
-        case 'highest-avg':
-          return (b.averageGrade || 0) - (a.averageGrade || 0);
-        case 'lowest-avg':
-          return (a.averageGrade || 0) - (b.averageGrade || 0);
-        case 'most-students':
-          return b.totalStudents - a.totalStudents;
-        case 'least-students':
-          return a.totalStudents - b.totalStudents;
-        case 'alphabetical-az':
-          return a.courseCode.localeCompare(b.courseCode, 'no', { sensitivity: 'base' });
-        case 'alphabetical-za':
-          return b.courseCode.localeCompare(a.courseCode, 'no', { sensitivity: 'base' });
-        default:
-          return 0;
-      }
-    });
+    finalCourses.sort((a, b) => compareCourses(a, b, sortBy));
 
     return finalCourses;
   }, [allCourses, coursesData, sortBy, selectedInstitution, searchQuery, courseOrder, lastSortBy, isTopDefaultView, topInstitutionCourses]);
@@ -1263,7 +1201,7 @@ export default function Home() {
       const institutionName = pendingInstitution !== 'all'
         ? formatInstitutionLabel(pendingInstitution, 'full-short')
         : '';
-      if (institutionName || pendingSortBy !== 'most-a') {
+      if (institutionName || pendingSortBy !== DEFAULT_SORT) {
         setSearchHint('Legg til emnekode eller navn for å søke');
       } else {
         setSearchHint('Legg til emnekode eller navn');
@@ -1335,7 +1273,7 @@ export default function Home() {
 
   const resetDisabled = useMemo(() => {
     const searchActive = searchInput.trim().length > 0 || searchQuery.trim().length > 0;
-    const sortChanged = pendingSortBy !== 'most-a' || sortBy !== 'most-a';
+    const sortChanged = pendingSortBy !== DEFAULT_SORT || sortBy !== DEFAULT_SORT;
     const institutionChanged = pendingInstitution !== 'all' || selectedInstitution !== 'all';
     return !searchActive && !sortChanged && !institutionChanged;
   }, [searchInput, searchQuery, pendingSortBy, sortBy, pendingInstitution, selectedInstitution]);
@@ -1556,13 +1494,11 @@ export default function Home() {
                 className={styles.select}
               >
                 <option value="all">Alle</option>
-                {Object.entries(UNIVERSITIES)
-                  .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'no'))
-                  .map(([key, uni]) => (
-                    <option key={key} value={key}>
-                      {formatInstitutionLabel(key, 'full-short')}
-                    </option>
-                  ))}
+                {SORTED_INSTITUTIONS.map(([key]) => (
+                  <option key={key} value={key}>
+                    {formatInstitutionLabel(key, 'full-short')}
+                  </option>
+                ))}
               </select>
             </div>
             <div className={`${styles.controlGroup} ${styles.controlsActions}`}>

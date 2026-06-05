@@ -6,13 +6,21 @@ export default function ScrollToTop() {
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   useEffect(() => {
+    let frame = 0;
     const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 300);
+      if (frame) return; // Coalesce bursts of scroll events into one rAF tick
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        setShowScrollTop(window.scrollY > 300);
+      });
     };
 
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll(); // Initial check
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   const scrollToTop = () => {

@@ -161,12 +161,14 @@ export default function BottomSearchBar({
       return;
     }
 
-    const handleScroll = () => {
+    let frame = 0;
+    const computeOpacity = () => {
+      frame = 0;
       const scrollY = window.scrollY;
       const windowHeight = window.innerHeight;
       const documentHeight = document.documentElement.scrollHeight;
       const scrollBottom = documentHeight - (scrollY + windowHeight);
-      
+
       // Fade out search bar when within 200px of footer
       const footerFadeDistance = 200;
       if (scrollBottom < footerFadeDistance) {
@@ -177,10 +179,19 @@ export default function BottomSearchBar({
         setSearchBarOpacity(1);
       }
     };
-    
-    window.addEventListener('scroll', handleScroll);
-    handleScroll(); // Initial check
-    return () => window.removeEventListener('scroll', handleScroll);
+
+    // Throttle to one layout read per frame to avoid scroll-driven reflow jank
+    const handleScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(computeOpacity);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    computeOpacity(); // Initial check
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [isFloating]);
 
   // Search with debouncing and immediate cache check

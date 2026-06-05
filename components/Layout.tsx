@@ -21,7 +21,14 @@ export default function Layout({ children, title, description }: LayoutProps) {
   const siteDescription = description || 
     'Utforsk karakterfordelinger for norske universitetsemner. Data fra NSD.';
 
-  const [theme, setTheme] = useState<ThemeMode>('light');
+  // Lazy initializer reads the theme the pre-paint script in _document already
+  // applied to <html data-theme>, so React's first commit matches the DOM and
+  // doesn't cause a second flash. Falls back to 'light' during SSR.
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof document === 'undefined') return 'light';
+    const applied = document.documentElement.getAttribute('data-theme');
+    return applied === 'blackout' ? 'blackout' : 'light';
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
